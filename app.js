@@ -273,7 +273,7 @@ function drawChart(A, progress = 1) {
   ctx.font = '12px Outfit,system-ui'; ctx.textBaseline = 'middle';
   // grid + y labels
   for (let k = 0; k <= 4; k++) { const p = lo + (hi - lo) * k / 4; const yy = y(p); ctx.strokeStyle = 'rgba(140,180,220,.09)'; ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(W - Rr, yy); ctx.stroke(); ctx.fillStyle = '#6f819c'; ctx.textAlign = 'left'; ctx.fillText(usd(p), W - Rr + 8, yy); }
-  ctx.textAlign = 'center'; for (let i = 0; i < N; i += 12) { const d = data[i]; ctx.fillStyle = '#6f819c'; ctx.fillText(fmtDay(d.t) + ' ' + fmtHr(d.t), x(i), H - 8); }
+  for (let i = 0; i < N; i += 12) { const d = data[i]; ctx.textAlign = i === 0 ? 'left' : 'center'; ctx.fillStyle = '#6f819c'; ctx.fillText(fmtDay(d.t) + ' ' + fmtHr(d.t), i === 0 ? L : x(i), H - 8); }
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L + (W - L) * progress, H); ctx.clip();
   // levels
   const ys = lvv.map(l => ({ l, y: y(l.p) })).sort((a, b) => a.y - b.y); ys.forEach((o, i) => { o.ly = o.y; if (i && o.ly - ys[i - 1].ly < 14) o.ly = ys[i - 1].ly + 14; });
