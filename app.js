@@ -120,8 +120,6 @@ async function loadAll() {
     okOI: () => safe('okOI', async () => { const [a] = await okx('/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP'); const [b] = await okx('/public/open-interest?instType=SWAP&instId=BTC-USD-SWAP'); return { usd: +a.oiUsd + +b.oiUsd, btc: +a.oiCcy + +b.oiCcy }; }),
     liq: () => safe('liq', liquidations),
     hl: () => safe('hl', async () => { const j = await getJSON('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'metaAndAssetCtxs' }) }); const i = j[0].universe.findIndex(u => u.name === 'BTC'); const c = j[1][i]; return { fund1h: +c.funding, oiBtc: +c.openInterest, mark: +c.markPx, vol: +c.dayNtlVlm, prem: +c.premium }; }),
-    bfx: () => safe('bfx', async () => { const j = await getJSON('https://api-pub.bitfinex.com/v2/status/deriv?keys=tBTCF0:USTF0'); const r = j[0]; return { oiBtc: +r[18], mark: +r[15] }; }),
-    bfxPos: () => safe('bfxPos', async () => { const l = await getJSON('https://api-pub.bitfinex.com/v2/stats1/pos.size:1m:tBTCUSD:long/last'); const s = await getJSON('https://api-pub.bitfinex.com/v2/stats1/pos.size:1m:tBTCUSD:short/last'); return { long: +l[1], short: +s[1] }; }),
     dydx: () => safe('dydx', async () => { const j = await getJSON('https://indexer.dydx.trade/v4/candles/perpetualMarkets/BTC-USD?resolution=1HOUR&limit=30'); const a = j.candles.map(c => ({ t: Date.parse(c.startedAt), oi: +c.startingOpenInterest, o: +c.open })).filter(c => isNum(c.oi)).sort((x, y) => x.t - y.t); if (a.length < 6) throw new Error('short history'); return a; }),
     cg: () => (async () => {
       const t0 = performance.now();
@@ -168,7 +166,6 @@ function analyze(R) {
   if (R.okFund) { F.ok8 = R.okFund.rate; F.v.push(F.ok8); }
   if (R.hl) { F.hl8 = R.hl.fund1h * 8; F.v.push(F.hl8); }
   if (R.okFundH && R.okFundH.length > 5) { const h = R.okFundH.filter(isNum); F.hist = h.reduce((a, b) => a + b, 0) / h.length; F.histN = h.length; if (isNum(F.ok8)) F.rank = h.filter(x => x <= F.ok8).length / h.length * 100; }
-  if (R.bfxPos && R.bfxPos.long + R.bfxPos.short > 0) F.bfxLong = R.bfxPos.long / (R.bfxPos.long + R.bfxPos.short) * 100;
   if (F.v.length) { F.mean = F.v.reduce((a, b) => a + b, 0) / F.v.length; const mx = Math.max(...F.v.map(Math.abs)); F.score = clamp(mx / 0.0005, 0, 1); const m = Math.abs(F.mean);
     F.label = m >= 0.0005 ? 'Extreme' : m >= 0.0002 ? 'Stretched' : m >= 0.00005 ? 'Normal' : 'Flat'; F.cls = m >= 0.0005 ? 'dn' : m >= 0.0002 ? 'am' : m >= 0.00005 ? 'up' : 'te';
     F.who = F.mean > 0 ? 'longs pay shorts' : 'shorts pay longs'; F.crowd = F.mean > 0 ? 'longs' : 'shorts'; F.ann = F.mean * 3 * 365 * 100; } else F.na = true;
@@ -184,7 +181,6 @@ function analyze(R) {
   const px = A.price;
   if (R.okOI) O.venues.OKX = R.okOI.usd;
   if (R.hl) O.venues.Hyperliquid = R.hl.oiBtc * R.hl.mark;
-  if (R.bfx && isNum(px)) O.venues.Bitfinex = R.bfx.oiBtc * (R.bfx.mark || px);
   Object.keys(O.venues).forEach(k => { if (!isNum(O.venues[k])) delete O.venues[k]; });
   O.total = Object.values(O.venues).reduce((a, b) => a + b, 0); O.nVen = Object.keys(O.venues).length;
   // session snapshots
@@ -340,7 +336,6 @@ function panelVuln(A) {
       ['Yearly pace', pct(F.ann, 1)],
       isNum(F.hist) && [`OKX average, last ${Math.round(F.histN / 3)} days`, pct(F.hist * 100, 4)],
       isNum(F.rank) && ['Today vs that history', `higher than ${Math.round(F.rank)}% of readings`],
-      isNum(F.bfxLong) && ['Bitfinex margin traders long', num(F.bfxLong, 1) + '% (usually lopsided long)'],
       ['Reading', F.label === 'Flat' || F.label === 'Normal' ? 'No crowding signal' : `${F.crowd[0].toUpperCase() + F.crowd.slice(1)} crowded — ${F.crowd === 'longs' ? 'drop' : 'squeeze'} risk`]])}`));
   // OI
   h.push(tile('Open interest shift', O.na ? 'unavailable' : O.label, O.na ? 'flat' : O.cls, O.na ? na('no open-interest source responded') : `
@@ -424,8 +419,6 @@ const SRC_LABELS = [
   ['okFundH', 'Funding history (OKX)', 'Funding vs last ~10 days', 'OKX funding-rate-history'],
   ['hl', 'Funding + open interest + volume (Hyperliquid)', 'Funding, open interest, perp volume', 'Hyperliquid public info API'],
   ['okOI', 'Open interest (OKX)', 'Open interest', 'OKX public open-interest'],
-  ['bfx', 'Open interest (Bitfinex)', 'Open interest', 'Bitfinex public derivatives status'],
-  ['bfxPos', 'Margin long/short (Bitfinex)', 'Funding panel crowd note', 'Bitfinex public stats'],
   ['dydx', 'Open-interest history (dYdX)', 'Open interest shift 1h/4h/24h', 'dYdX public indexer'],
   ['liq', 'Liquidations (OKX)', 'Liquidation heat — real forced liquidations', 'OKX public liquidation-orders'],
   ['cg', 'BTC dominance', 'Dominance, market cap', 'CoinGecko (fallback CoinPaprika)'],
@@ -434,7 +427,7 @@ const SRC_LABELS = [
 function renderSources() {
   $('srcTable').innerHTML = SRC_LABELS.map(([k, n, feeds, who]) => { const s = SRC[k]; const ok = s && s.ok; return `<div class="srow ${ok ? 'ok' : 'bad'}"><i></i><div><b>${n}</b> <span class="mut">${ok ? 'live' : 'unavailable'}</span><small>${who}${ok && s.via ? ' · used ' + s.via : ''}${!ok && s ? ' · ' + s.err : ''}</small><small>Feeds: ${feeds}</small></div></div>`; }).join('');
   const okN = SRC_LABELS.filter(([k]) => SRC[k] && SRC[k].ok).length;
-  $('srcChips').innerHTML = `<span class="chip ${okN === SRC_LABELS.length ? 'ok' : okN > 8 ? 'ok' : 'bad'}"><i></i>${okN} of ${SRC_LABELS.length} data feeds live</span>` + ['Coinbase', 'OKX', 'Hyperliquid', 'Bitfinex', 'dYdX', 'CoinGecko'].map(n => `<span class="chip"><i></i>${n}</span>`).join('');
+  $('srcChips').innerHTML = `<span class="chip ${okN === SRC_LABELS.length ? 'ok' : okN > 8 ? 'ok' : 'bad'}"><i></i>${okN} of ${SRC_LABELS.length} data feeds live</span>` + ['Coinbase', 'Kraken', 'OKX', 'Hyperliquid', 'dYdX', 'CoinGecko'].map(n => `<span class="chip"><i></i>${n}</span>`).join('');
 }
 
 /* ---------- main loop ---------- */
