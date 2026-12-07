@@ -221,8 +221,8 @@ function analyze(R) {
   S.mom = mo.length ? mo.reduce((a, b) => a + b, 0) / mo.length : null;
   const sc = [S.trend, S.mom].filter(isNum);
   if (sc.length) { S.score = Math.round(sc.reduce((a, b) => a + b, 0) / sc.length * 100); S.label = S.score >= 60 ? 'Strong up' : S.score >= 25 ? 'Leaning up' : S.score > -25 ? 'Mixed' : S.score > -60 ? 'Leaning down' : 'Strong down'; S.cls = S.score >= 25 ? 'up' : S.score > -25 ? 'am' : 'dn'; }
-  const rs = [S.rsi15, S.rsi1h, S.rsi4h].filter(isNum); const stk = [S.st15 && S.st15.k, S.st1h && S.st1h.k].filter(isNum);
-  if (rs.length) { const ob = rs.filter(x => x >= 70).length + stk.filter(x => x >= 80).length, os2 = rs.filter(x => x <= 30).length + stk.filter(x => x <= 20).length; S.stretch = ob > os2 && ob >= 1 ? 'overbought' : os2 > ob && os2 >= 1 ? 'oversold' : 'neutral'; S.stretchN = Math.max(ob, os2); }
+  const rs = [S.rsi15, S.rsi1h, S.rsi4h, S.rsi1d].filter(isNum); const stk = [S.st15 && S.st15.k, S.st1h && S.st1h.k].filter(isNum);
+  if (rs.length) { const ob = rs.filter(x => x >= 70).length + stk.filter(x => x >= 80).length, os2 = rs.filter(x => x <= 30).length + stk.filter(x => x <= 20).length; S.stretch = ob > os2 && ob >= 1 ? 'overbought' : os2 > ob && os2 >= 1 ? 'oversold' : 'neutral'; S.stretchN = Math.max(ob, os2); const tf = [['15-minute', S.rsi15], ['1-hour', S.rsi1h], ['4-hour', S.rsi4h], ['daily', S.rsi1d]].filter(([, v]) => isNum(v) && (S.stretch === 'oversold' ? v <= 30 : S.stretch === 'overbought' ? v >= 70 : false)).map(x => x[0]); if (S.st15 && isNum(S.st15.k) && (S.stretch === 'oversold' ? S.st15.k <= 20 : S.stretch === 'overbought' && S.st15.k >= 80)) tf.push('15-minute stochastic'); if (S.st1h && isNum(S.st1h.k) && (S.stretch === 'oversold' ? S.st1h.k <= 20 : S.stretch === 'overbought' && S.st1h.k >= 80)) tf.push('1-hour stochastic'); S.stretchTf = tf; }
   A.swing = S;
 
   A.levels = (c1h && c1d && A.price) ? buildLevels(A.price, c1h, c1d) : null;
@@ -265,18 +265,19 @@ function drawChart(A, progress = 1) {
   const W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
   if (!c1h || c1h.length < 60) { ctx.fillStyle = '#97a7bf'; ctx.font = '16px Outfit,system-ui'; ctx.fillText('Chart unavailable — hourly candles could not be loaded.', 16, 40); return; }
-  const N = 120; const cl = c1h.map(c => c.c); const e21 = ema(cl, 21), e50 = ema(cl, 50); const from = c1h.length - N;
+  const N = 72; const cl = c1h.map(c => c.c); const e21 = ema(cl, 21), e50 = ema(cl, 50); const from = c1h.length - N;
   const data = c1h.slice(from); const E21 = e21.slice(from), E50 = e50.slice(from);
   const lv = A.levels ? [...A.levels.res.map(x => ({ ...x, r: 1 })), ...A.levels.sup.map(x => ({ ...x, r: 0 }))] : [];
-  let lo = Math.min(...data.map(c => c.l)), hi = Math.max(...data.map(c => c.h)); lv.forEach(x => { if (x.p > lo * 0.97 && x.p < hi * 1.03) { lo = Math.min(lo, x.p); hi = Math.max(hi, x.p); } }); const padv = (hi - lo) * 0.06; lo -= padv; hi += padv;
+  let lo = Math.min(...data.map(c => c.l)), hi = Math.max(...data.map(c => c.h)); const dlo = lo, dhi = hi; const lvv = lv.filter(x => x.p > dlo * 0.985 && x.p < dhi * 1.015); lvv.forEach(x => { lo = Math.min(lo, x.p); hi = Math.max(hi, x.p); }); const padv = (hi - lo) * 0.06; lo -= padv; hi += padv;
   const L = 8, Rr = 78, T = 12, B = 24; const x = (i) => L + (W - L - Rr) * i / (N - 1), y = (p) => T + (H - T - B) * (1 - (p - lo) / (hi - lo));
   ctx.font = '12px Outfit,system-ui'; ctx.textBaseline = 'middle';
   // grid + y labels
   for (let k = 0; k <= 4; k++) { const p = lo + (hi - lo) * k / 4; const yy = y(p); ctx.strokeStyle = 'rgba(140,180,220,.09)'; ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(W - Rr, yy); ctx.stroke(); ctx.fillStyle = '#6f819c'; ctx.textAlign = 'left'; ctx.fillText(usd(p), W - Rr + 8, yy); }
-  ctx.textAlign = 'center'; for (let i = 0; i < N; i += 24) { const d = data[i]; ctx.fillStyle = '#6f819c'; ctx.fillText(fmtDay(d.t), x(i), H - 8); }
+  ctx.textAlign = 'center'; for (let i = 0; i < N; i += 12) { const d = data[i]; ctx.fillStyle = '#6f819c'; ctx.fillText(fmtDay(d.t) + ' ' + fmtHr(d.t), x(i), H - 8); }
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L + (W - L) * progress, H); ctx.clip();
   // levels
-  lv.forEach(l => { if (l.p < lo || l.p > hi) return; const yy = y(l.p); const c = l.r ? '255,84,112' : '52,232,160'; ctx.setLineDash([6, 5]); ctx.strokeStyle = `rgba(${c},.75)`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(W - Rr, yy); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = `rgba(${c},1)`; ctx.textAlign = 'left'; ctx.fillText((l.r ? 'R ' : 'S ') + usd(l.p), W - Rr + 8, yy - 9); });
+  const ys = lvv.map(l => ({ l, y: y(l.p) })).sort((a, b) => a.y - b.y); ys.forEach((o, i) => { o.ly = o.y; if (i && o.ly - ys[i - 1].ly < 14) o.ly = ys[i - 1].ly + 14; });
+  ys.forEach(({ l, y: yy, ly }) => { const c = l.r ? '255,84,112' : '52,232,160'; ctx.setLineDash([6, 5]); ctx.strokeStyle = `rgba(${c},.7)`; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(W - Rr, yy); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = `rgba(${c},1)`; ctx.textAlign = 'left'; ctx.fillText((l.r ? 'R ' : 'S ') + usd(l.p), W - Rr + 8, ly); });
   // price area + line
   const g = ctx.createLinearGradient(0, T, 0, H - B); g.addColorStop(0, 'rgba(92,242,200,.28)'); g.addColorStop(1, 'rgba(92,242,200,0)');
   ctx.beginPath(); data.forEach((c, i) => i ? ctx.lineTo(x(i), y(c.c)) : ctx.moveTo(x(i), y(c.c))); ctx.lineTo(x(N - 1), H - B); ctx.lineTo(x(0), H - B); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
@@ -296,14 +297,14 @@ function summary(A) {
   const S = A.swing;
   if (isNum(S.score)) {
     let t = `Swing direction is <b>${S.label.toLowerCase()}</b> (trend and momentum ${isNum(S.trend) && isNum(S.mom) && Math.sign(S.trend) !== Math.sign(S.mom) && Math.abs(S.trend) > .15 && Math.abs(S.mom) > .15 ? 'disagree' : 'mostly agree'})`;
-    if (S.stretch === 'oversold') t += ', but it looks stretched to the downside, so a bounce is possible';
-    else if (S.stretch === 'overbought') t += ', but it looks stretched to the upside, so a pullback is possible';
+    const tfs = (S.stretchTf || []).join(' and '); if (S.stretch === 'oversold') t += `, but it is oversold on the ${tfs}, so a bounce is possible`;
+    else if (S.stretch === 'overbought') t += `, but it is overbought on the ${tfs}, so a pullback is possible`;
     out.push(t + '.');
   } else out.push('Swing direction is <b>unavailable</b>.');
   if (isNum(A.vuln)) {
     const txt = { vol: () => `price swings are ${num(A.vol.mean, 1)}× their normal size`, fund: () => `${A.fund.crowd} are crowded (funding ${pct(A.fund.mean * 100, 4)} per 8h)`, liq: () => `${usdS(A.liq.total)} of leveraged positions were force-closed on OKX in the last ${Math.round(A.liq.mins)} min`, oi: () => `open interest is ${A.oi.dir}` };
     const dr = (A.drivers || []).slice(0, 2).map(k => txt[k]());
-    out.push(`Vulnerability is <b>${A.vulnLabel.toLowerCase()}</b> (${A.vuln}/100)${dr.length ? ' because ' + dr.join(' and ') : ' and nothing is flashing red'}${A.vulnN < 4 ? ` — only ${A.vulnN} of 4 checks had data` : ''}.`);
+    out.push(`Vulnerability is <b>${A.vulnLabel.toLowerCase()}</b> (${A.vuln}/100)${dr.length ? (A.vuln >= 50 ? ' because ' : '; the main thing to watch is that ') + dr.join(' and ') : ' and nothing is flashing'}${A.vulnN < 4 ? ` — only ${A.vulnN} of 4 checks had data` : ''}.`);
   } else out.push('Vulnerability is <b>unavailable</b>.');
   if (A.levels && (A.levels.sup[0] || A.levels.res[0])) out.push(`Nearest ${A.levels.sup[0] ? 'support ' + usd(A.levels.sup[0].p) : ''}${A.levels.sup[0] && A.levels.res[0] ? ' and ' : ''}${A.levels.res[0] ? 'resistance ' + usd(A.levels.res[0].p) : ''}.`);
   return out.join(' ');
@@ -329,7 +330,7 @@ function panelVuln(A) {
     ${rows([['Longs wiped out (forced sells)', `<span class="dn">${usdS(Q.longUsd)}</span>`], ['Shorts wiped out (forced buys)', `<span class="up">${usdS(Q.shortUsd)}</span>`], ['Pace', usdS(Q.perHour) + ' per hour'], Q.big && ['Biggest single liquidation', `${usdS(Q.big.usd)} (${Q.big.side}) at ${fmtPT(Q.big.ts, true).replace(/^[A-Za-z]+ \d+, /, '')}`], ['Reading', Q.dom === 'long' ? 'Mostly longs getting flushed' : Q.dom === 'short' ? 'Mostly shorts getting squeezed' : Q.dom === 'mixed' ? 'Both sides getting hit' : 'Almost nothing forced out']])}`));
   // funding
   h.push(tile('Funding rate', F.na ? 'unavailable' : F.label, F.na ? 'flat' : F.cls, F.na ? na('OKX and Hyperliquid funding both failed') : `
-    <div class="big-v ${F.mean > 0 ? 'up' : F.mean < 0 ? 'dn' : 'flat'}">${pct(F.mean * 100, 4)}<small>per 8 hours · ${F.who}</small></div>
+    <div class="big-v ${F.cls}">${pct(F.mean * 100, 4)}<small>per 8 hours · ${F.who}</small></div>
     <div class="why">The fee longs and shorts pay each other. A big number means one side is crowded and a sudden move against them can snowball. About +0.01% is normal.</div>${meter(F.score, col[F.cls])}
     ${rows([
       isNum(F.ok8) && ['OKX perpetual', pct(F.ok8 * 100, 4)], isNum(F.hl8) && ['Hyperliquid (hourly ×8)', pct(F.hl8 * 100, 4)],
