@@ -369,7 +369,7 @@ function panelMarket(A) {
     ${G ? `<div class="big-v ${G.v <= 25 ? 'dn' : G.v >= 75 ? 'up' : 'am'}">${G.v}<small>${G.cls} (0 = max fear, 100 = max greed)</small></div>${meter(G.v / 100, G.v <= 25 ? 'var(--dn)' : G.v >= 75 ? 'var(--up)' : 'var(--amb)')}` : '<div class="na">Fear &amp; Greed unavailable</div>'}`));
   // levels
   const Lv = A.levels;
-  h.push(tile('Key support &amp; resistance', Lv ? 'from swing highs/lows + daily pivots' : 'unavailable', 'flat', !Lv ? na('needs hourly and daily candles') : `
+  h.push(tile('Key support &amp; resistance', Lv ? 'swings + pivots' : 'unavailable', 'flat', !Lv ? na('needs hourly and daily candles') : `
     <div class="why">Price levels where Bitcoin has turned around before. More “touches” = stronger. Built from hourly and daily swing highs/lows plus yesterday’s pivot points, within 20% of price.</div>
     <div class="ladder">
       ${Lv.res.slice().reverse().map(l => `<div class="lv r"><span class="t dn">RES</span><span class="p">${usd(l.p)}</span><span class="d">${pct((l.p / A.price - 1) * 100, 2)} away</span><span class="w">${l.n >= 3 ? 'strong' : l.n === 2 ? 'medium' : 'light'} · ${l.kinds.slice(0, 2).join(', ')}</span></div>`).join('') || '<div class="na">No resistance within range</div>'}
