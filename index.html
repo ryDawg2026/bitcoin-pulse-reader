@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitcoin Pulse Reader</title>
+<meta name="description" content="Live Bitcoin vulnerability, market state and swing-direction signals. Read-only. Paper and research only.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="grid"></i></div>
+<main class="wrap">
+  <header class="top glass">
+    <div class="brand">
+      <div class="pulse" aria-hidden="true"><span></span><span></span><b>₿</b></div>
+      <div>
+        <div class="kicker">LIVE · READ-ONLY · RESEARCH ONLY</div>
+        <h1>Bitcoin <em>Pulse</em> Reader</h1>
+      </div>
+    </div>
+    <div class="clock">
+      <div class="ring">
+        <svg viewBox="0 0 44 44"><circle class="rb" cx="22" cy="22" r="19"/><circle id="ringFg" class="rf" cx="22" cy="22" r="19"/></svg>
+        <b id="cd">--</b>
+      </div>
+      <div class="clk-txt">
+        <small>NEXT REFRESH</small>
+        <span id="cdText">starting…</span>
+        <small>UPDATED <span id="updated">--</span></small>
+      </div>
+      <button id="refreshBtn" type="button">Refresh now</button>
+    </div>
+  </header>
+
+  <section class="hero glass" id="hero">
+    <div class="hero-l">
+      <div class="kicker">THE READ, IN PLAIN ENGLISH</div>
+      <p id="summary" class="summary">Loading live data from public exchanges…</p>
+      <div class="price-row">
+        <div class="price" id="heroPrice">--</div>
+        <div class="chg" id="heroChg">--</div>
+      </div>
+      <div class="chips" id="srcChips"></div>
+    </div>
+    <div class="hero-r">
+      <div class="gauge-box"><div class="kicker">SWING DIRECTION</div><div id="gSwing"></div></div>
+      <div class="gauge-box"><div class="kicker">VULNERABILITY</div><div id="gVuln"></div></div>
+    </div>
+  </section>
+
+  <section class="glass chartcard">
+    <div class="sec-h"><h2>Price, trend &amp; key levels</h2><span class="mut" id="chartNote">hourly candles · last 5 days</span></div>
+    <canvas id="chart" height="300"></canvas>
+    <div class="legend"><span class="l1">Price</span><span class="l2">EMA 21</span><span class="l3">EMA 50</span><span class="l4">Resistance</span><span class="l5">Support</span></div>
+  </section>
+
+  <section>
+    <div class="sec-h big"><h2><span class="num">1</span> Vulnerability</h2><span class="mut">How easily could a fast, hard move happen (either direction)?</span></div>
+    <div class="tiles" id="pVuln"></div>
+  </section>
+
+  <section>
+    <div class="sec-h big"><h2><span class="num">2</span> Market state</h2><span class="mut">Where Bitcoin is right now</span></div>
+    <div class="tiles" id="pMarket"></div>
+  </section>
+
+  <section>
+    <div class="sec-h big"><h2><span class="num">3</span> Swing direction</h2><span class="mut">Which way is it leaning, and is it stretched?</span></div>
+    <div class="tiles" id="pSwing"></div>
+  </section>
+
+  <section class="glass foot">
+    <div class="sec-h"><h2>Where the numbers come from</h2><span class="mut">Every panel says “unavailable” if its source fails. Nothing is made up.</span></div>
+    <div id="srcTable" class="srctable"></div>
+    <p class="fine">Read-only dashboard. It never trades, never connects to any account, and uses no API keys. Everything is calculated in your browser from free public data. Signals are indicators, not predictions or financial advice. Liquidation and open-interest numbers cover the venues listed, not the whole market.</p>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
